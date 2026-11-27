@@ -80,6 +80,8 @@ C# / WinForms. The corners, paper and cards are Win32 layered windows painted wi
 OLE drop targets, and a low-level mouse hook on its own thread notices when a drag starts. No third-party
 packages.
 
+Built with help from AI coding tools; designed, tested and released by p4rkr.
+
 ## License
 
 [MIT](LICENSE) © 2026 p4rkr
