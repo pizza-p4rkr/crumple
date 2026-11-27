@@ -21,6 +21,9 @@ internal static class Program
             AppIcon.Export(args[1]);
             return;
         }
+#if DEBUG
+        if (args.Length == 1 && args[0] == "--selftest-desktop") { SelfTest.DesktopUndo(); return; }
+#endif
         if (args.Length == 1 && args[0] is "--quit" or "--reload" or "--undo")
         {
             Send(args[0][2..]);
@@ -213,9 +216,12 @@ internal sealed class CrumpleApp : ApplicationContext
         show.Play();
         Paper.Crinkle();
 
+        // Note where desktop icons sit now (this needs the UI thread), so Undo can put them back there.
+        var spots = Desktop.Positions(files.Select(f => Path.GetFullPath(f).TrimEnd('\\')));
+
         var worker = new Thread(() =>
         {
-            var r = Bin.Recycle(files);
+            var r = Bin.Recycle(files, spots);
             _ui.Post(_ => { result = r; Report(); }, null);
         }) { IsBackground = false, Name = "Crumple recycle" };
         worker.SetApartmentState(ApartmentState.STA);

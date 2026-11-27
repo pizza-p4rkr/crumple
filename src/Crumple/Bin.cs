@@ -5,8 +5,11 @@ using static Crumple.Native;
 
 namespace Crumple;
 
-/// <summary>One item Crumple put in the Recycle Bin, and exactly where it sits there.</summary>
-internal sealed record Crumpled(string Original, string BinItem, string InfoFile, bool IsFolder);
+/// <summary>
+/// One item Crumple put in the Recycle Bin, exactly where it sits there, and (for desktop icons) the spot
+/// its icon had on the desktop so Undo can put it back there.
+/// </summary>
+internal sealed record Crumpled(string Original, string BinItem, string InfoFile, bool IsFolder, int? DeskX = null, int? DeskY = null);
 
 internal sealed record Batch(DateTime When, List<Crumpled> Items)
 {
@@ -126,7 +129,7 @@ internal static class Bin
     /// Move these to the Recycle Bin and find where each one landed. Runs on its own thread (Windows may
     /// show its own dialog, e.g. a file in use). Never throws.
     /// </summary>
-    public static (Batch? batch, string? problem) Recycle(string[] paths)
+    public static (Batch? batch, string? problem) Recycle(string[] paths, IReadOnlyDictionary<string, Point>? desktopSpots = null)
     {
         var full = paths.Select(p => Trim(Path.GetFullPath(p))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var started = DateTime.UtcNow.AddSeconds(-2);
@@ -147,7 +150,8 @@ internal static class Bin
         foreach (var p in full)
         {
             if (File.Exists(p) || Directory.Exists(p)) continue;   // left where it was (skipped or cancelled)
-            if (Find(p, started) is { } c) items.Add(c);
+            if (Find(p, started) is { } c)
+                items.Add(desktopSpots != null && desktopSpots.TryGetValue(p, out var spot) ? c with { DeskX = spot.X, DeskY = spot.Y } : c);
             else missing.Add(p);
         }
         foreach (var m in missing) Log.Write($"recycled but not found in the bin: {m}");
@@ -207,13 +211,20 @@ internal static class Bin
 
     // ---- undo ----------------------------------------------------------------------------------
 
-    /// <summary>Put a batch back. Returns what couldn't be restored (empty when everything is back).</summary>
+    /// <summary>
+    /// Put a batch back. Returns what couldn't be restored (empty when everything is back). Desktop icons
+    /// are put back on their old spot as Explorer notices them.
+    /// </summary>
     public static List<string> Restore(Batch batch)
     {
         var failed = new List<string>();
         foreach (var c in batch.Items)
         {
-            try { RestoreOne(c); }
+            try
+            {
+                string target = RestoreOne(c);
+                if (c.DeskX is int x && c.DeskY is int y) Desktop.PlaceWhenItAppears(target, new Point(x, y));
+            }
             catch (Exception ex)
             {
                 Log.Write($"undo {c.Original}: {ex.Message}");
@@ -224,7 +235,8 @@ internal static class Bin
         return failed;
     }
 
-    static void RestoreOne(Crumpled c)
+    /// <summary>Move one item back out of the bin; returns where it landed.</summary>
+    static string RestoreOne(Crumpled c)
     {
         bool there = c.IsFolder ? Directory.Exists(c.BinItem) : File.Exists(c.BinItem);
         if (!there) throw new IOException("it's no longer in the Recycle Bin");
@@ -241,6 +253,7 @@ internal static class Bin
         SHChangeNotify(c.IsFolder ? SHCNE_MKDIR : SHCNE_CREATE, SHCNF_PATHW, target, IntPtr.Zero);
         SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, Path.GetDirectoryName(c.InfoFile), IntPtr.Zero);
         Log.Write($"put back {target}");
+        return target;
     }
 
     /// <summary>"report.pdf" is taken again → "report (restored).pdf", then "(restored 2)" …</summary>
