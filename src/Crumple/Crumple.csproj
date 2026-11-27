@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Crumple</RootNamespace>
+    <AssemblyName>Crumple</AssemblyName>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+
+    <!-- What Windows shows in the file's Properties → Details. -->
+    <Version>1.0.0</Version>
+    <Product>Crumple</Product>
+    <AssemblyTitle>Crumple</AssemblyTitle>
+    <Description>Drag a file into a screen corner to recycle it, with Undo.</Description>
+    <Company>p4rkr</Company>
+    <Authors>p4rkr</Authors>
+    <Copyright>Copyright (c) 2026 p4rkr. MIT License.</Copyright>
+    <ApplicationIcon Condition="Exists('Crumple.ico')">Crumple.ico</ApplicationIcon>
+
+    <!-- Reproducible, no local paths baked into the exe. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=Crumple</PathMap>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- `dotnet publish -c Release`: one Crumple.exe with .NET inside, nothing else to install. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Uncompressed on purpose: Windows maps it straight from disk (about 13 MB of private memory instead
+         of 60 MB unpacked into RAM). The release ships it zipped, so the download stays small. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>
